@@ -257,6 +257,13 @@ exports; app-ui declares `"sideEffects": false`, so a bundler drops the loader f
   `optimizeDeps.esbuildOptions.target: "es2022"`; webpack does from 5.83 on.
 - **Tests:** they need a runner loading app-ui as ESM: Vitest, or Jest in ESM mode (`--experimental-vm-modules`). A
   setup that transforms `node_modules` to CommonJS can't load it.
+- **Code splitting:** an app that splits its code into lazy chunks must use one of the Temporal exports in its entry,
+  at module top level (e.g. `if (typeof Now.instant != "function") throw …`); a bare import is dropped, since app-ui
+  is `"sideEffects": false`. Safari before 27 and WPE WebKit 2.48 fail with "Cannot access uninitialized variable" when
+  two lazy chunks import the module with the top-level `await` at the same time
+  ([WebKit bug 242740](https://bugs.webkit.org/show_bug.cgi?id=242740)); loaded by the entry, it has finished
+  evaluating before any lazy chunk loads. `topLevelAwaitGuard()` from `@variocube/vite-plugins` (≥ 1.3.0) fails the
+  build when the entry doesn't load it.
 
 ### Migrating from 1.x (`@js-temporal/polyfill` 0.4)
 
