@@ -47,6 +47,47 @@ serves side by side (variocube/center#518):
 | `brandingV2`       | Branding v2 (`BrandingV2`), see below. **Wins over `branding`** when both are given.                              |
 | `ignoreSystemMode` | Skips the system's `prefers-color-scheme` in the mode selection (see below).                                      |
 | `themeOptions`     | MUI theme options merged over the built theme, of either version: objects merge, arrays and other values replace. |
+| `language`         | The UI language (`VCLanguageTag`): MUI's own texts follow it (see _Language_ below).                              |
+
+### Language
+
+With `language`, MUI's built-in texts follow the UI language: table pagination, `Autocomplete` ("No options"),
+the date pickers. The provider merges the matching MUI locale into the theme: built theme, then the locale, then
+`themeOptions`, so an app's `themeOptions` still win. Without `language` nothing changes: MUI's English texts.
+
+| Language | MUI core locale | MUI X pickers locale           |
+| -------- | --------------- | ------------------------------ |
+| `de`     | `deDE`          | `deDE`                         |
+| `en`     | `enUS`          | `enUS`                         |
+| `fr`     | `frFR`          | `frFR`                         |
+| `el`     | `elGR`          | none: the pickers stay English |
+| `it`     | `itIT`          | `itIT`                         |
+| `pl`     | `plPL`          | `plPL`                         |
+
+- The part before the first `-` selects the row: `de-CH` is German. A language outside the table, which only a cast
+  lets through, is English.
+- MUI X v5 has no Greek, so the pickers stay English under `el`. Needs `@mui/x-date-pickers` 5.0.20 or later.
+- app-ui ships no translations of its own, only MUI's locale objects. Adding a language is one row in
+  `src/VCThemeProvider/language.ts`.
+- Put `VCThemeProvider` **inside** the app's localization provider and pass it the loaded language
+  (`useLocalization().language`), narrowed to the app's languages (below). The localization provider renders no MUI,
+  so it can sit above the theme.
+- The theme is rebuilt only when the resolved language changes.
+
+`VCLanguage` is the table's keys, `VCLanguageTag` adds regional tags (`de-CH`). `language` takes no plain `string`.
+Declare the languages of the app `satisfies readonly VCLanguageTag[]`: adding one that app-ui does not map is then a
+compile error. `useLocalization().language` is a `string`, so narrow it with the app's own list:
+
+```tsx
+const LANGUAGES = ["de", "en", "fr", "el"] as const satisfies readonly VCLanguageTag[];
+const isAppLanguage = (language: string): language is typeof LANGUAGES[number] =>
+	(LANGUAGES as readonly string[]).includes(language);
+
+function Themed({children}: PropsWithChildren) {
+	const {language} = useLocalization(); // a string: the language the app loaded
+	return <VCThemeProvider language={isAppLanguage(language) ? language : undefined}>{children}</VCThemeProvider>;
+}
+```
 
 ### Branding v2
 

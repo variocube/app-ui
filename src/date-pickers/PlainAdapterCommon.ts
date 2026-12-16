@@ -69,6 +69,26 @@ export class PlainAdapterCommon<T extends PlainDate | PlainDateTime> extends Tem
 		return PlainDate.compare(value, comparing) > 0;
 	}
 
+	isBeforeMonth(value: T, comparing: T): boolean {
+		return value.year < comparing.year || (value.year == comparing.year && value.month < comparing.month);
+	}
+
+	isAfterMonth(value: T, comparing: T): boolean {
+		return value.year > comparing.year || (value.year == comparing.year && value.month > comparing.month);
+	}
+
+	addYears(value: T, count: number): T {
+		return value.add({years: count}) as T;
+	}
+
+	getDate(value: T): number {
+		return value.day;
+	}
+
+	setDate(value: T, count: number): T {
+		return value.with({day: count}) as T;
+	}
+
 	isBeforeYear(value: T, comparing: T): boolean {
 		return value.year < comparing.year;
 	}

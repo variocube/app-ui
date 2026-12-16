@@ -175,6 +175,26 @@ export class PlainTimeAdapter extends TemporalAdapter<PlainTime> implements MuiP
 		return false;
 	}
 
+	isBeforeMonth(value: PlainTime, comparing: PlainTime): boolean {
+		return false;
+	}
+
+	isAfterMonth(value: PlainTime, comparing: PlainTime): boolean {
+		return false;
+	}
+
+	addYears(value: PlainTime, count: number): PlainTime {
+		return value;
+	}
+
+	getDate(value: PlainTime): number {
+		return 1;
+	}
+
+	setDate(value: PlainTime, count: number): PlainTime {
+		return value;
+	}
+
 	isBefore(value: PlainTime, comparing: PlainTime): boolean {
 		return PlainTime.compare(value, comparing) < 0;
 	}

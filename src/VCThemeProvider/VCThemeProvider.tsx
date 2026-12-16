@@ -10,8 +10,9 @@ import {
 import deepmerge from "deepmerge";
 import React, {createContext, PropsWithChildren, useCallback, useContext, useMemo} from "react";
 import {useStorage} from "../storage";
-import {BrandingV2, createBrandingV2Theme, getBrandingV2Modes, selectPaletteMode} from "./brandingV2";
+import {BrandingV2, createBrandingV2ThemeOptions, getBrandingV2Modes, selectPaletteMode} from "./brandingV2";
 import {JetbrainsMonoFont} from "./JetbrainsMonoFont";
+import {getVCLocaleOptions, resolveVCLanguage, VCLanguageTag} from "./language";
 import {RobotoFont} from "./RobotoFont";
 import {createVariocubeThemeOptions, DEFAULT_PRIMARY, DEFAULT_SECONDARY, mergeThemeOptions} from "./variocubeTheme";
 
@@ -65,10 +66,15 @@ export interface VCThemeProviderProps {
 	 * style functions included, replace). Keep it stable: a new object on every render rebuilds the theme every time.
 	 */
 	themeOptions?: ThemeOptions;
+	/**
+	 * The UI language. MUI's own texts (table pagination, Autocomplete, date pickers) follow it: the matching MUI
+	 * locale is merged into the theme, under `themeOptions`. Without it MUI's English defaults stay.
+	 */
+	language?: VCLanguageTag;
 }
 
 export function VCThemeProvider(props: PropsWithChildren<VCThemeProviderProps>) {
-	const {branding, brandingV2: brandingV2Prop, ignoreSystemMode, themeOptions, children} = props;
+	const {branding, brandingV2: brandingV2Prop, ignoreSystemMode, themeOptions, language, children} = props;
 	const brandingV2Modes = useMemo(() => brandingV2Prop ? getBrandingV2Modes(brandingV2Prop) : [], [brandingV2Prop]);
 	const brandingV2 = brandingV2Prop && brandingV2Modes.length > 0 ? brandingV2Prop : undefined;
 	const supportedModes = brandingV2 ? brandingV2Modes : BOTH_MODES;
@@ -111,20 +117,27 @@ export function VCThemeProvider(props: PropsWithChildren<VCThemeProviderProps>) 
 		logoPaddingY,
 	} = branding ?? {};
 
+	// The resolved language, not the raw tag: `de` and `de-CH` share a theme.
+	const resolvedLanguage = language === undefined ? undefined : resolveVCLanguage(language);
+
 	const theme = useMemo(() => {
-		if (brandingV2) {
-			return createBrandingV2Theme(brandingV2, mode, themeOptions);
-		}
-		const themeOptionsV1 = deepmerge(
-			createVariocubeThemeOptions(
-				mode,
-				sanitizeColor(colorPrimary, DEFAULT_PRIMARY),
-				sanitizeColor(colorSecondary, DEFAULT_SECONDARY),
-			),
-			branding?.muiThemeOptions || {},
-		);
-		return createTheme(themeOptions ? mergeThemeOptions(themeOptionsV1, themeOptions) : themeOptionsV1);
-	}, [mode, branding, brandingV2, themeOptions]);
+		const built = brandingV2
+			? createBrandingV2ThemeOptions(brandingV2, mode)
+			: deepmerge(
+				createVariocubeThemeOptions(
+					mode,
+					sanitizeColor(colorPrimary, DEFAULT_PRIMARY),
+					sanitizeColor(colorSecondary, DEFAULT_SECONDARY),
+				),
+				branding?.muiThemeOptions || {},
+			);
+		// Built theme, then the MUI locale, then the app's own options, which win.
+		const layers = [
+			...(resolvedLanguage ? getVCLocaleOptions(resolvedLanguage) : []),
+			...(themeOptions ? [themeOptions] : []),
+		];
+		return createTheme(layers.reduce(mergeThemeOptions, built));
+	}, [mode, branding, brandingV2, themeOptions, resolvedLanguage]);
 
 	const customLogo = useMemo(() => {
 		if (brandingV2) {

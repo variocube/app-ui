@@ -26,6 +26,9 @@ npm run build
 # Run tests (Vitest)
 npm test
 
+# Check the compile-time rules in *.typecheck.tsx files (spec files are not type-checked)
+npm run typecheck
+
 # Build demo site (Vite production build)
 npm run build:demo
 
@@ -231,10 +234,10 @@ Many Input components wrap MUI components with enhancements:
 Typical application structure:
 
 ```
-VCThemeProvider (theme + branding)
-└── AppShell (layout structure)
-    └── LayoutProvider (page title management)
-        └── StorageLocalizationProvider (i18n with persistence)
+StorageLocalizationProvider (i18n with persistence; renders no MUI)
+└── VCThemeProvider (theme + branding, language={the loaded language, narrowed to the app's own list; README, _Language_})
+    └── AppShell (layout structure)
+        └── LayoutProvider (page title management)
             └── Your app components
 ```
 
@@ -248,6 +251,12 @@ VCThemeProvider (theme + branding)
   the pure `createBrandingV2Theme` in `src/VCThemeProvider/brandingV2.ts`
 - Roboto and JetBrains Mono font integration
 - Deep MUI theme merging with `deepmerge`
+- `language` (`VCLanguageTag`) merges MUI's locale (core, then pickers) between the built theme and `themeOptions`. The
+  table in `src/VCThemeProvider/language.ts` is static on purpose: MUI ships all core locales in one module, so lazy
+  loading would load all of them (~14 KB gzipped), while static imports let the bundler keep only the mapped ones.
+  `VCLanguage` derives from the table, so an app's `satisfies readonly VCLanguageTag[]` fails to compile for a
+  language without a row (`language.typecheck.tsx`, run by `npm run typecheck` in the CI build job: spec files are not
+  type-checked). The theme memo keys on the resolved language, not the raw tag.
 
 Both versions build on `createVariocubeThemeOptions` (`variocubeTheme.ts`). v1's output must stay unchanged for
 existing consumers. The README (_Theming with `VCThemeProvider`_) documents v2: the card vs. floating paper rules,
@@ -325,6 +334,9 @@ The localization system uses recursive TypeScript types for deep object navigati
 # Run all tests
 npm test
 
+# Compile-time rules (@ts-expect-error cases of *.typecheck.tsx)
+npm run typecheck
+
 # Run specific test
 npx vitest run src/fetch.spec.ts
 
@@ -397,10 +409,11 @@ GitHub Actions workflow runs on push and PRs:
 1. `test` job, on Node 24 (Temporal polyfill) and Node 26 (native Temporal): `npm ci`, `npm run test`
 2. `build` job, on Node 24, after both test runs passed:
    1. `npm ci` - Clean install
-   2. `npm run build` - TypeScript compilation
-   3. `npm run build:demo` - Vite demo build
-   4. NPM publish on tags
-   5. GitHub Pages deployment on tags
+   2. `npm run typecheck` - compile-time rules (`*.typecheck.tsx`)
+   3. `npm run build` - TypeScript compilation
+   4. `npm run build:demo` - Vite demo build
+   5. NPM publish on tags
+   6. GitHub Pages deployment on tags
 
 ## Dependencies
 
@@ -408,7 +421,7 @@ GitHub Actions workflow runs on push and PRs:
 
 - `react@17.x`
 - `@mui/material@5.x`, `@mui/icons-material@5.x`, `@mui/lab@>5.0.0-alpha`
-- `@mui/x-date-pickers@>5.0.0-beta`
+- `@mui/x-date-pickers@>=5.0.20 <6`
 - `@emotion/react@11.x`, `@emotion/styled@11.x`
 - `mustache@4.x`
 
